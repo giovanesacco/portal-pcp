@@ -1,7 +1,3 @@
-"""
-Job semanal: recalcula SPR e transit time (média simples por ORIGEM & DESTINO_1)
-a partir das ~3 semanas do monitoring e SOBRESCREVE a aba db_index_monitoring.
-"""
 import json
 import os
 
@@ -9,7 +5,9 @@ import common as cm
 
 
 def main():
-    gc = cm.get_client(json.loads(os.environ["GCP_SA_JSON"]))
+    info = json.loads(os.environ["GCP_SA_JSON"])
+    print("Robô em uso:", info.get("client_email"))
+    gc = cm.get_client(info)
     df = cm.prepare(cm.load_monitoring(gc))
     params = cm.compute_params(df)
     cm.write_params(gc, params)
