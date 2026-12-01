@@ -149,10 +149,13 @@ def socs_da_regional(regional):
     return lista
 
 
-def mask_soc(keys, soc_sel, regional):
-    soc = re.sub(r"[_\s]+", "-", _norm(soc_sel))
-    if soc:
-        return keys == soc
+def mask_soc(keys, socs_sel, regional):
+    """socs_sel: texto único ou lista de SOCs. SOC escolhido tem prioridade sobre a regional."""
+    if isinstance(socs_sel, str):
+        socs_sel = [socs_sel]
+    sel = {re.sub(r"[_\s]+", "-", _norm(s)) for s in (socs_sel or []) if _t(s)}
+    if sel:
+        return keys.isin(sel)
     if regional == "REG1":
         return keys.str.startswith("soc-sp")
     if regional == "REG2":

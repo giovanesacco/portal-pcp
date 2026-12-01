@@ -153,9 +153,11 @@ section[data-testid="stSidebar"]>div{width:__W__px!important;}
 [data-testid="stSidebarCollapseButton"],[data-testid="stSidebarCollapsedControl"]{display:none!important;}
 [data-testid="stSidebarUserContent"]{padding:1rem __PAD__rem 1rem!important;}
 section[data-testid="stSidebar"] [data-testid="stVerticalBlock"]{gap:.3rem;}
-section[data-testid="stSidebar"] button{width:100%;justify-content:__JUST__;background:transparent;border:0;
+section[data-testid="stSidebar"] button{width:100%;justify-content:__JUST__!important;text-align:__ALIGN__!important;background:transparent;border:0;
  border-left:3px solid transparent;border-radius:8px;color:#C5CDDC;padding:.6rem .75rem;font-weight:500;box-shadow:none;}
 section[data-testid="stSidebar"] button *{color:inherit!important;}
+section[data-testid="stSidebar"] button>div{display:flex!important;align-items:center;justify-content:__JUST__!important;width:100%!important;gap:.65rem;}
+section[data-testid="stSidebar"] button [data-testid="stMarkdownContainer"],section[data-testid="stSidebar"] button p{text-align:__ALIGN__!important;margin:0;}
 section[data-testid="stSidebar"] button:hover{background:rgba(255,255,255,.08);color:#fff;}
 section[data-testid="stSidebar"] button[data-testid="stBaseButton-primary"],
 section[data-testid="stSidebar"] button[kind="primary"]{background:rgba(255,255,255,.12);color:#fff;border-left:3px solid var(--orange);}
@@ -175,6 +177,7 @@ def css(collapsed: bool) -> str:
     s = s.replace("__W__", "76" if collapsed else "280")
     s = s.replace("__PAD__", ".5" if collapsed else ".75")
     s = s.replace("__JUST__", "center" if collapsed else "flex-start")
+    s = s.replace("__ALIGN__", "center" if collapsed else "left")
     hide = (
         'section[data-testid="stSidebar"] button [data-testid="stMarkdownContainer"]{display:none!important;}'
         "section[data-testid='stSidebar'] button{padding:.6rem 0;}"

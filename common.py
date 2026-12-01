@@ -226,25 +226,40 @@ def compute_params(df: pd.DataFrame) -> pd.DataFrame:
 
 
 # ----------------------------------------------------------------------------
-# PROJEÇÃO DE CHEGADAS
+# PROJEÇÕES (recebimento e expedição)
 # ----------------------------------------------------------------------------
-def project(df: pd.DataFrame, params: pd.DataFrame) -> pd.DataFrame:
-    d = df.copy()
-
+def _merge_params(df: pd.DataFrame, params: pd.DataFrame) -> pd.DataFrame:
     rota = params[params["nivel"] == "ROTA"][
         ["ORIGEM", "DESTINO_1", "spr_medio", "n_spr", "tt_medio_min", "n_tt"]
     ].rename(columns={c: c + "_r" for c in ["spr_medio", "n_spr", "tt_medio_min", "n_tt"]})
     dest = params[params["nivel"] == "DESTINO"][["DESTINO_1", "spr_medio", "tt_medio_min"]].rename(
         columns={"spr_medio": "spr_medio_d", "tt_medio_min": "tt_medio_min_d"}
     )
-    d = d.merge(rota, on=["ORIGEM", "DESTINO_1"], how="left").merge(dest, on="DESTINO_1", how="left")
+    return df.merge(rota, on=["ORIGEM", "DESTINO_1"], how="left").merge(dest, on="DESTINO_1", how="left")
 
+
+def _pacotes(d: pd.DataFrame) -> pd.DataFrame:
     # SPR: rota (se >= MIN_TRIPS) -> média do destino -> 'Pacotes Planejados' da base
     spr = d["spr_medio_r"].where(d["n_spr_r"] >= MIN_TRIPS, d["spr_medio_d"])
     spr = spr.fillna(d["Pacotes Planejados"])
     d["pacotes"] = np.where(d["carregado"], d["total_orders"], spr)
     d["pacotes"] = pd.Series(d["pacotes"]).fillna(0).round(0)
     d["origem_pacotes"] = np.where(d["carregado"], "Real (total_orders)", "Estimado (SPR)")
+    return d
+
+
+def _finalizar(d: pd.DataFrame, col: str) -> pd.DataFrame:
+    shifted = d[col] - pd.Timedelta(hours=CUTOFF_HOUR)
+    d["cutoff"] = shifted.dt.date
+    d["hora"] = d[col].dt.hour
+    d["turno"] = np.select([d["hora"].between(6, 13), d["hora"].between(14, 21)], ["T1", "T2"], "T3")
+    d["status"] = np.where(d["carregado"], "Carregado", "Aberto")
+    return d
+
+
+def project(df: pd.DataFrame, params: pd.DataFrame) -> pd.DataFrame:
+    """Recebimento: hora de CHEGADA projetada (CPT + transit time)."""
+    d = _pacotes(_merge_params(df, params))
 
     # Transit time: rota (se >= MIN_TRIPS) -> média do destino -> sem TT
     tt = d["tt_medio_min_r"].where(d["n_tt_r"] >= MIN_TRIPS, d["tt_medio_min_d"])
@@ -260,11 +275,15 @@ def project(df: pd.DataFrame, params: pd.DataFrame) -> pd.DataFrame:
         ["Realizado", "CPT real + TT", "CPT plan + TT"],
         default="ETA planejado",
     )
-
     d = d[d["chegada"].notna()].copy()
-    shifted = d["chegada"] - pd.Timedelta(hours=CUTOFF_HOUR)
-    d["cutoff"] = shifted.dt.date
-    d["hora"] = d["chegada"].dt.hour
-    d["turno"] = np.select([d["hora"].between(6, 13), d["hora"].between(14, 21)], ["T1", "T2"], "T3")
-    d["status"] = np.where(d["carregado"], "Carregado", "Aberto")
-    return d
+    return _finalizar(d, "chegada")
+
+
+def project_exp(df: pd.DataFrame, params: pd.DataFrame) -> pd.DataFrame:
+    """Expedição: hora de SAÍDA = CPT realizado, ou CPT planejado se ainda não saiu.
+    Sem transit time; os pacotes usam o SPR médio da rota."""
+    d = _pacotes(_merge_params(df, params))
+    d["saida"] = d["cpt_real"].fillna(d["cpt_plan"])
+    d["fonte_saida"] = np.where(d["cpt_real"].notna(), "Realizado", "Planejado")
+    d = d[d["saida"].notna()].copy()
+    return _finalizar(d, "saida")

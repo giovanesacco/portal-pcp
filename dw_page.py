@@ -23,14 +23,14 @@ def _ler(aba, tipo, inicio, fim, opcional):
 
 
 @st.cache_data(ttl=600, show_spinner=False)
-def _consulta(inicio, fim, soc, regional):
+def _consulta(inicio, fim, socs, regional):
     agora = ui.now_sp()
     hoje = agora.strftime("%Y-%m-%d")
     ontem = (agora - pd.Timedelta(days=1)).strftime("%Y-%m-%d")
     res = dw.consultar(
         lambda aba, i, f, o: _ler(aba, "pres", i, f, o),
         lambda aba, i, f, o: _ler(aba, "sol", i, f, o),
-        inicio, fim, soc, regional, hoje, ontem,
+        inicio, fim, list(socs), regional, hoje, ontem,
     )
     res["atualizado_em"] = agora.strftime("%d/%m/%Y %H:%M:%S")
     return res
@@ -131,11 +131,11 @@ def render():
     # ---- Filtros ------------------------------------------------------------
     with st.container(border=True):
         st.markdown(ui.section("Filtros"), unsafe_allow_html=True)
-        c = st.columns([1.1, 1.8, 1.4, 1.4, 1.1, 1.1])
+        c = st.columns([1.1, 2.6, 1.3, 1.3, 1.1, 1.1])
         reg_lbl = c[0].selectbox("Regional", ["Todas", "Reg 1", "Reg 2"], key="dw_reg")
         regional = {"Todas": "", "Reg 1": "REG1", "Reg 2": "REG2"}[reg_lbl]
-        soc = c[1].selectbox(
-            "SOC", [""] + dw.socs_da_regional(regional), format_func=lambda s: s or "Todos os SOCs", key="dw_soc"
+        socs = c[1].multiselect(
+            "SOC (um ou mais)", dw.socs_da_regional(regional), placeholder="Todos os SOCs", key="dw_soc"
         )
         ini = c[2].date_input("Data inicial", value=ontem, format="DD/MM/YYYY", key="dw_ini")
         fim = c[3].date_input("Data final", value=ontem, format="DD/MM/YYYY", key="dw_fim")
@@ -146,7 +146,7 @@ def render():
             st.markdown('<div style="height:1.75rem"></div>', unsafe_allow_html=True)
             atualizar = st.button("Atualizar", icon=":material/refresh:", key="dw_refresh", help="Descarta o cache e relê as planilhas")
 
-    atual = (ini.isoformat(), fim.isoformat(), soc, regional)
+    atual = (ini.isoformat(), fim.isoformat(), tuple(socs), regional)
     if consultar or atualizar:
         if ini > fim:
             st.error("A data final não pode ser anterior à data inicial.")
@@ -171,7 +171,10 @@ def render():
         st.error(f"Não foi possível concluir a consulta: {e}")
         return
 
-    rotulo = q[2] or {"": "Todos os SOCs", "REG1": "Reg 1 · todos os SOCs", "REG2": "Reg 2 · todos os SOCs"}[q[3]]
+    if q[2]:
+        rotulo = ", ".join(q[2]) if len(q[2]) <= 3 else f"{len(q[2])} SOCs selecionados"
+    else:
+        rotulo = {"": "Todos os SOCs", "REG1": "Reg 1 · todos os SOCs", "REG2": "Reg 2 · todos os SOCs"}[q[3]]
     ctx = (
         f"{rotulo} | {_fdata(q[0])} até {_fdata(q[1])} | Consulta em {res['atualizado_em']}"
         + ("  ·  Filtros alterados: clique em Consultar." if q != atual else "")
@@ -196,7 +199,7 @@ def render():
                 "Aderência: presença ÷ solicitado (sem solicitação aparece “—”). Cores: até 70% vermelho, "
                 "até 90% amarelo, acima verde. TOTAL de presença inclui todas as BPOs da base; o solicitado do "
                 "TOTAL é a soma das BPOs cadastradas. Regional: Reg 1 = SOCs que começam com “SOC-SP”; Reg 2 = os "
-                "demais. Escolher um SOC tem prioridade sobre a regional. O histórico tem prioridade sobre as "
+                "demais. Escolher um ou mais SOCs tem prioridade sobre a regional. O histórico tem prioridade sobre as "
                 "abas D0: uma data só vem do D0 se não existir no histórico."
             )
 

@@ -10,8 +10,8 @@ import dw_page  # noqa: E402
 
 # chave, nome, ícone (Material), descrição, status
 REPORTS = [
-    ("proj_lh", "Projeção chegadas LH", "local_shipping",
-     "Carros e pacotes por hora e por cutoff no SOC que recebe.", "Disponível", "ok"),
+    ("proj_lh", "Monitoring LH", "local_shipping",
+     "Carros e pacotes por hora e por cutoff: recebimento e expedição.", "Disponível", "ok"),
     ("dw_sol", "Solicitações e aderências de DW", "fact_check",
      "Solicitação × presença de diaristas por SOC e BPO.", "Disponível", "ok"),
     ("abs", "Absenteísmo histórico", "person_off",
